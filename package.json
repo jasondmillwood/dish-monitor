@@ -1,6 +1,6 @@
 {
   "name": "dish-monitor",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Live monitor for one or more Starlink-compatible dishes (unofficial)",
   "author": "jasondmillwood",
   "repository": {

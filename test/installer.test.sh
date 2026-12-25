@@ -47,6 +47,6 @@ bash "$ROOT/install.sh" --source "$ROOT" --dishes 3 --no-systemd >/dev/null
 grep -q keep "$C" || fail "3-dish re-run overwrote config"
 rm -rf "$H"; echo "installer ok (3 dish)"
 out=$(HOME=$(mktemp -d) bash "$ROOT/install.sh" --dry-run --no-systemd 2>&1) || fail "dry-run from repo failed"
-grep -q 'git -c advice.detachedHead=false clone -q --depth 1 --branch v0.1.1 https://github.com/jasondmillwood/dish-monitor.git' <<<"$out" || fail "owner repo URL not built"
+grep -q 'git -c advice.detachedHead=false clone -q --depth 1 --branch v0.2.0 https://github.com/jasondmillwood/dish-monitor.git' <<<"$out" || fail "owner repo URL not built"
 grep -q 'GITHUB_OWNER="jasondmillwood"' "$ROOT/install.sh" || fail "GITHUB_OWNER"
 echo "installer tests passed"

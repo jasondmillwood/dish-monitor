@@ -20,13 +20,14 @@ Needs Node.js 20 or newer and a systemd user session. No root.
 
 ```bash
 # one dish
-curl -fsSL https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.1.1/install.sh | bash -s -- --dishes 1
+curl -fsSL https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.2.0/install.sh | bash -s -- --dishes 1
 
 # two dishes, one Wi-Fi adapter each (find names with: ip -br link)
-curl -fsSL https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.1.1/install.sh | bash -s -- --dishes 2 --iface1 wlan0 --iface2 wlan1
+curl -fsSL https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.2.0/install.sh | bash -s -- --dishes 2 --iface1 wlan0 --iface2 wlan1
 
 # three dishes; a USB adapter can be selected as usb:VID:PID
-curl -fsSL https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.1.1/install.sh | bash -s -- --dishes 3 --iface1 wlan0 --iface2 usb:VID:PID --iface3 wlan2
+# Replace VID:PID with the adapter's hex vendor and product IDs from `lsusb` (for example usb:abcd:1234).
+curl -fsSL https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.2.0/install.sh | bash -s -- --dishes 3 --iface1 wlan0 --iface2 usb:VID:PID --iface3 wlan2
 ```
 
 Then open `http://localhost:8787`.
@@ -36,7 +37,7 @@ Prefer not to pipe to bash? Download `install.sh`, read it, then run it with the
 | Option | Meaning |
 |---|---|
 | `--dishes 1..8` | number of dishes (default 1) |
-| `--iface1` … `--ifaceN`, or repeated `--iface` | network adapter for each dish (needed for every dish to stay LIVE). `--iface1` and `--iface2` still work. An adapter may be a name (`wlan0`) or `usb:VID:PID`. |
+| `--iface1` … `--ifaceN`, or repeated `--iface` | network adapter for each dish (needed for every dish to stay LIVE). `--iface1` and `--iface2` still work. An adapter may be a name (`wlan0`) or `usb:VID:PID`. Replace `VID:PID` with the adapter's hex vendor and product IDs from `lsusb`; the resolver requires hex IDs. |
 | `--port N`, `--host ADDR` | listen port (8787) and address (`0.0.0.0` = your LAN; `127.0.0.1` = this machine only) |
 | `--watchdog` | also install a timer that rejoins a dish Wi-Fi after a dish reboot (NetworkManager) |
 | `--mock` | demo mode with simulated dishes |
@@ -50,7 +51,7 @@ The systemd unit is `Type=simple`, so `systemctl --user restart dish-monitor` re
 
 ## Configuration
 
-Every setting is in one file, `config.json`. Examples: `config.example.json` (one dish), `config.two-dish.example.json` (two dishes) and `config.multi-dish.example.json` (three dishes).
+Every setting is in one file, `config.json`. Examples: `config.example.json` (one dish), `config.two-dish.example.json` (two dishes) and `config.multi-dish.example.json` (three dishes). In the multi-dish example, `usb:VID:PID` is a placeholder: replace `VID:PID` with the USB adapter's hex vendor and product IDs from `lsusb`. The resolver requires those hex IDs.
 
 | Field | Meaning |
 |---|---|
@@ -63,7 +64,7 @@ Every setting is in one file, `config.json`. Examples: `config.example.json` (on
 | `dishes[].kind` | optional `standard` or `mini`; helps one-adapter mode tell dishes apart |
 | `dishes[].deviceId` | optional: pin a slot to a dish id (shown on the card once seen) |
 | `dishes[].address` | dish address, normally `192.168.100.1:9200` |
-| `dishes[].interface` | adapter name, e.g. `wlan0`, or `usb:VID:PID` (two-or-more-dish setups). The USB selector is resolved at connect time; `/api/config`, `/api/status` and logs keep showing `usb:VID:PID`. |
+| `dishes[].interface` | adapter name, e.g. `wlan0`, or `usb:VID:PID` (two-or-more-dish setups). Replace `VID:PID` with hex vendor and product IDs from `lsusb`. The USB selector is resolved at connect time; `/api/config`, `/api/status` and logs keep showing the configured selector. |
 | `dishes[].localAddress` | Windows/macOS only: that adapter's IPv4, used when no interface is set |
 | `dishes[].ssidHint`, `wifiHint` | optional text shown on the card |
 
@@ -75,7 +76,7 @@ Environment overrides: `CONFIG_PATH`, `DATA_DIR`, `PORT`, `HOST`, `POLL_MS`, `MO
 ## How two or more dishes on one machine work
 Each dish gets a local proxy (`127.0.0.1:19001`, `:19002`, …). The proxy opens its upstream connection bound to that dish's adapter with `SO_BINDTODEVICE`. Linux 5.7+ allows this without root.
 If the bind is refused, the proxy uses the adapter's *current* IPv4 as the source address. That address is looked up on every connect, so DHCP changes don't break it.
-`interface` may be a plain name or `usb:VID:PID`. The USB form is resolved at connect time from `/sys/class/net/*/device` (walking up to 4 parent directories for `idVendor` / `idProduct`) and is used only when exactly one interface matches. Status, config and logs keep the configured selector.
+`interface` may be a plain name or `usb:VID:PID`. `VID` and `PID` must be the adapter's hex vendor and product IDs (from `lsusb`, matching sysfs `idVendor` / `idProduct`); the resolver requires hex IDs and treats a non-hex placeholder as unavailable. The USB form is resolved at connect time from `/sys/class/net/*/device` (walking up to 4 parent directories for `idVendor` / `idProduct`) and is used only when exactly one interface matches. Status, config and logs keep the configured selector.
 Check `/api/config` to see which method each dish uses.
 
 **Policy routing (optional, root):** `scripts/linux-dual-nic-routes.sh` is an alternative based on routes. Read it first, then run it yourself with `sudo -E` and `DISH1_IFACE/DISH1_GW/DISH1_LOCAL` and `DISH2_…` set. The installer never runs it.

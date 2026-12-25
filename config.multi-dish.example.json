@@ -20,7 +20,7 @@
       "address": "192.168.100.1:9200",
       "interface": "usb:VID:PID",
       "ssidHint": "MiniDishWiFi",
-      "wifiHint": "USB adapter selected by usb:VID:PID, joined to the Mini network."
+      "wifiHint": "USB adapter selected by usb:VID:PID. Replace VID:PID with the adapter's hex vendor and product IDs from lsusb."
     },
     {
       "slot": "cabin",
