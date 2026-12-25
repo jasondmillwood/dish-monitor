@@ -8,7 +8,7 @@ function clamp(n: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, n));
 }
 
-export function mockDish(index: number, isMini = index > 0, t = Date.now() / 1000): RawDishStatus {
+export function mockDish(index: number, isMini = index % 2 === 1, t = Date.now() / 1000): RawDishStatus {
   const sparkline = [];
   for (let i = 59; i >= 0; i--) {
     const tt = t - i;

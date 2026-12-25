@@ -52,7 +52,7 @@ function applyRaw(store: DishStore, slot: DishSlot, raw: RawDishStatus) {
   });
 }
 
-/** Which configured slot a dish reply belongs to (only ambiguous in single-NIC, 2-dish mode). */
+/** Which configured slot a dish reply belongs to (only ambiguous in single-NIC mode with 2 or more dishes). */
 export function resolveSlot(store: DishStore, cfg: AppConfig, raw: RawDishStatus, preferred?: DishSlot): DishSlot {
   if (preferred) return preferred;
   const slots = store.order;

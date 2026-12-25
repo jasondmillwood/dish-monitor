@@ -5,13 +5,13 @@
 
 ![Dish Monitor with two simulated dishes](docs/screenshot.png)
 
-A small self-hosted dashboard for **one or two Starlink-compatible dishes**. It shows live state, down/up throughput, ping, drop rate, obstruction, uptime and a short sparkline for each dish, refreshed every few seconds.
+A small self-hosted dashboard for **one or more Starlink-compatible dishes**. It shows live state, down/up throughput, ping, drop rate, obstruction, uptime and a short sparkline for each dish, refreshed every few seconds.
 
 > Unofficial. Not affiliated with, endorsed by or sponsored by SpaceX or Starlink. "Starlink" is used only to say which hardware this works with. It reads the dish's local, undocumented status API, which can change with any firmware update.
 
 - One dish: works on any machine that can reach the dish (Wi-Fi or Ethernet).
-- Two dishes: both dishes answer on the same address (`192.168.100.1`), so the machine needs **one network adapter per dish**. Dish Monitor binds each dish's traffic to its own adapter, and both cards stay LIVE.
-- With two dishes but one adapter, the dish you're connected to is LIVE and the other shows its last-known values (STALE).
+- Two or more dishes: every dish answers on the same address (`192.168.100.1`), so the machine needs **one network adapter per dish**. Dish Monitor binds each dish's traffic to its own adapter, and the cards stay LIVE. Up to 8 dishes.
+- With two or more dishes but one adapter, the dish you're connected to is LIVE and the others show last-known values (STALE).
 - Read-only: it never changes dish settings.
 
 ## Install (Linux, one command)
@@ -24,6 +24,9 @@ curl -fsSL https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.1.1/
 
 # two dishes, one Wi-Fi adapter each (find names with: ip -br link)
 curl -fsSL https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.1.1/install.sh | bash -s -- --dishes 2 --iface1 wlan0 --iface2 wlan1
+
+# three dishes; a USB adapter can be selected as usb:VID:PID
+curl -fsSL https://raw.githubusercontent.com/jasondmillwood/dish-monitor/v0.1.1/install.sh | bash -s -- --dishes 3 --iface1 wlan0 --iface2 usb:VID:PID --iface3 wlan2
 ```
 
 Then open `http://localhost:8787`.
@@ -32,8 +35,8 @@ Prefer not to pipe to bash? Download `install.sh`, read it, then run it with the
 
 | Option | Meaning |
 |---|---|
-| `--dishes 1\|2` | number of dishes (default 1) |
-| `--iface1`, `--iface2` | network adapter for each dish (needed for two LIVE dishes) |
+| `--dishes 1..8` | number of dishes (default 1) |
+| `--iface1` … `--ifaceN`, or repeated `--iface` | network adapter for each dish (needed for every dish to stay LIVE). `--iface1` and `--iface2` still work. An adapter may be a name (`wlan0`) or `usb:VID:PID`. |
 | `--port N`, `--host ADDR` | listen port (8787) and address (`0.0.0.0` = your LAN; `127.0.0.1` = this machine only) |
 | `--watchdog` | also install a timer that rejoins a dish Wi-Fi after a dish reboot (NetworkManager) |
 | `--mock` | demo mode with simulated dishes |
@@ -43,22 +46,24 @@ Prefer not to pipe to bash? Download `install.sh`, read it, then run it with the
 Locations: code `~/.local/share/dish-monitor`, config `~/.config/dish-monitor/config.json` (mode 600, never overwritten on upgrade), data `~/.local/state/dish-monitor`, service `dish-monitor.service` (`systemctl --user status dish-monitor`).
 To keep it running after you log out: `loginctl enable-linger $USER`.
 
+The systemd unit is `Type=simple`, so `systemctl --user restart dish-monitor` returns before the HTTP port is listening. Callers and scripts should wait for `/api/health` with retries (for example up to 20 s, every 0.5 s) before checking status.
+
 ## Configuration
 
-Every setting is in one file, `config.json`. Examples: `config.example.json` (one dish) and `config.two-dish.example.json` (two dishes).
+Every setting is in one file, `config.json`. Examples: `config.example.json` (one dish), `config.two-dish.example.json` (two dishes) and `config.multi-dish.example.json` (three dishes).
 
 | Field | Meaning |
 |---|---|
 | `title`, `subtitle` | header text |
 | `pollIntervalMs` | how often dishes are polled (default 3000) |
-| `mode` | `auto` (dual when both dishes have an adapter), `dual` or `single` |
-| `dishes[]` | 1 or 2 entries, shown in this order |
+| `mode` | `auto` (dual when 2 or more dishes have an adapter), `dual` or `single` |
+| `dishes[]` | 1 to 8 entries, shown in this order |
 | `dishes[].slot` | short id, `a-z 0-9 _ -` (used in URLs and data file names) |
 | `dishes[].label` | name on the card |
-| `dishes[].kind` | optional `standard` or `mini`; helps one-adapter mode tell two dishes apart |
+| `dishes[].kind` | optional `standard` or `mini`; helps one-adapter mode tell dishes apart |
 | `dishes[].deviceId` | optional: pin a slot to a dish id (shown on the card once seen) |
 | `dishes[].address` | dish address, normally `192.168.100.1:9200` |
-| `dishes[].interface` | adapter name, e.g. `wlan0` (two-dish setups) |
+| `dishes[].interface` | adapter name, e.g. `wlan0`, or `usb:VID:PID` (two-or-more-dish setups). The USB selector is resolved at connect time; `/api/config`, `/api/status` and logs keep showing `usb:VID:PID`. |
 | `dishes[].localAddress` | Windows/macOS only: that adapter's IPv4, used when no interface is set |
 | `dishes[].ssidHint`, `wifiHint` | optional text shown on the card |
 
@@ -67,12 +72,37 @@ Environment overrides: `CONFIG_PATH`, `DATA_DIR`, `PORT`, `HOST`, `POLL_MS`, `MO
 ### Wi-Fi watchdog (optional)
 `~/.config/dish-monitor/watchdog.conf` has one line per dish: the NetworkManager connection name, a TAB, then the adapter. For example: `Roof dish wifi<TAB>wlan0`. List connection names with `nmcli -t -f NAME,DEVICE con show`.
 
-## How two dishes on one machine work
-Each dish gets a local proxy (`127.0.0.1:19001`, `:19002`). The proxy opens its upstream connection bound to that dish's adapter with `SO_BINDTODEVICE`. Linux 5.7+ allows this without root.
+## How two or more dishes on one machine work
+Each dish gets a local proxy (`127.0.0.1:19001`, `:19002`, …). The proxy opens its upstream connection bound to that dish's adapter with `SO_BINDTODEVICE`. Linux 5.7+ allows this without root.
 If the bind is refused, the proxy uses the adapter's *current* IPv4 as the source address. That address is looked up on every connect, so DHCP changes don't break it.
+`interface` may be a plain name or `usb:VID:PID`. The USB form is resolved at connect time from `/sys/class/net/*/device` (walking up to 4 parent directories for `idVendor` / `idProduct`) and is used only when exactly one interface matches. Status, config and logs keep the configured selector.
 Check `/api/config` to see which method each dish uses.
 
 **Policy routing (optional, root):** `scripts/linux-dual-nic-routes.sh` is an alternative based on routes. Read it first, then run it yourself with `sudo -E` and `DISH1_IFACE/DISH1_GW/DISH1_LOCAL` and `DISH2_…` set. The installer never runs it.
+
+**NetworkManager: keep an extra USB dish adapter off the default route (optional, root).** A USB dish adapter that becomes the default route can steal the machine's internet path. Save the current values, then set `ipv4.never-default yes`, `ipv4.route-metric 900`, a `192.168.100.1/32` host route via that adapter's gateway with metric 900, and `ipv4.ignore-auto-dns yes`. Use your own connection name (placeholder `Dish USB` below). `scripts/nm-dish-adapter-routes.example.sh` shows the same steps; the installer never runs it.
+
+```bash
+# save
+nmcli -g ipv4.never-default,ipv4.route-metric,ipv4.ignore-auto-dns,ipv4.routes \
+  connection show "Dish USB"
+
+# apply (root)
+sudo nmcli connection modify "Dish USB" \
+  ipv4.never-default yes \
+  ipv4.route-metric 900 \
+  ipv4.ignore-auto-dns yes \
+  +ipv4.routes "192.168.100.1/32 192.168.1.1 900"
+sudo nmcli connection up "Dish USB"
+
+# restore the values you saved (example)
+sudo nmcli connection modify "Dish USB" \
+  ipv4.never-default no \
+  ipv4.route-metric -1 \
+  ipv4.ignore-auto-dns no \
+  ipv4.routes ""
+sudo nmcli connection up "Dish USB"
+```
 
 ## API
 `GET /api/status` (all dishes), `/api/config`, `/api/dishes/<slot>`, `/api/dish/<slot>/history` (the dish's raw recent history, for loggers), `/api/health`.
@@ -88,7 +118,7 @@ Logging: `LOG_LEVEL=debug` shows per-poll lines; the default prints a summary ev
 npm ci
 MOCK=1 npm run dev      # API :8787 + UI :5173
 npm run build && npm start   # production: node dist/server/index.js
-npm test                # unit, server (1 and 2 dishes), client and installer tests
+npm test                # unit, server (1, 2 and 3 dishes), client and installer tests
 python3 scripts/public-scrub.py --history .   # no private IPs / tokens in tree or history
 npm run typecheck
 ```
@@ -99,7 +129,7 @@ The **Speed test** button on a card runs in your browser against Cloudflare's pu
 
 ## Built to be extended
 
-Dish Monitor is meant as a base: a small server that polls one or two dishes, and a UI on top of it. Build on either half.
+Dish Monitor is meant as a base: a small server that polls one or more dishes, and a UI on top of it. Build on either half.
 
 **Use the API.** This is the easiest way, and it is how homehub's `starlink` module works. Read:
 - `GET /api/status` for all dishes
