@@ -1,4 +1,4 @@
-/** Free-form id from config.json (e.g. "roof", "van"). 1 or 2 dishes. */
+/** Free-form id from config.json (e.g. "roof", "van"). 1 to 8 dishes. */
 export type DishSlot = string;
 
 export type Freshness = 'LIVE' | 'STALE' | 'UNKNOWN';

@@ -16,7 +16,7 @@ export interface DishConfig {
   ssidHint?: string;
   /** Dish gRPC target, usually 192.168.100.1:9200 (the same IP behind every dish). */
   address: string;
-  /** OS interface name (Linux wlan0). Needed for two dishes on one machine. */
+  /** OS interface name (Linux wlan0) or usb:VID:PID selector. Needed for two or more dishes on one machine. */
   interface?: string;
   /** IPv4 source bind; only used when no interface is set (Windows/macOS). */
   localAddress?: string;
@@ -27,13 +27,20 @@ export interface AppConfig {
   title: string;
   subtitle: string;
   pollIntervalMs: number;
-  /** auto | dual | single. auto = dual when 2 dishes each have interface/localAddress. */
+  /** auto | dual | single. auto = dual when 2 or more dishes have interface/localAddress. */
   mode: 'auto' | 'dual' | 'single';
   dishes: DishConfig[];
 }
 
 const DEFAULT_ADDR = '192.168.100.1:9200';
 const SLOT_RE = /^[a-z0-9_-]{1,32}$/;
+export const MAX_DISHES = 8;
+
+function defaultSubtitle(n: number): string {
+  if (n === 1) return 'One dish';
+  if (n === 2) return 'Two dishes';
+  return `${n} dishes`;
+}
 
 export function defaultDish(i: number): DishConfig {
   return {
@@ -51,7 +58,7 @@ export class ConfigError extends Error {}
 /** Normalise + validate a parsed config object. Throws ConfigError on bad input. */
 export function normalizeConfig(fileCfg: Partial<AppConfig>, env = process.env): AppConfig {
   const raw = Array.isArray(fileCfg.dishes) && fileCfg.dishes.length ? fileCfg.dishes : [{}];
-  if (raw.length > 2) throw new ConfigError(`dishes: 1 or 2 entries supported, got ${raw.length}`);
+  if (raw.length > MAX_DISHES) throw new ConfigError(`dishes: 1 to ${MAX_DISHES} entries supported, got ${raw.length}`);
   const dishes = raw.map((d, i) => {
     const merged: DishConfig = { ...defaultDish(i), ...(d as Partial<DishConfig>) };
     merged.slot = String(merged.slot).toLowerCase();
@@ -67,7 +74,7 @@ export function normalizeConfig(fileCfg: Partial<AppConfig>, env = process.env):
   if (!['auto', 'dual', 'single'].includes(mode)) throw new ConfigError(`mode "${mode}" must be auto|dual|single`);
   return {
     title: fileCfg.title || 'Dish Monitor',
-    subtitle: fileCfg.subtitle ?? (dishes.length === 2 ? 'Two dishes' : 'One dish'),
+    subtitle: fileCfg.subtitle ?? defaultSubtitle(dishes.length),
     pollIntervalMs: Number(env.POLL_MS || fileCfg.pollIntervalMs || 3000),
     mode,
     dishes,

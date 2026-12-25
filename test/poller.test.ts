@@ -30,3 +30,12 @@ test('2 dishes, single NIC: maps by kind, pinned id, then seen id', () => {
   assert.deepEqual(snap.dishes.map((d) => d.slot), ['roof', 'van']);
   assert.ok(fs.existsSync(path.join(process.env.DATA_DIR!, 'roof.json')));
 });
+
+test('3 dishes: store snapshot lists every slot', () => {
+  const cfg = normalizeConfig({ dishes: [
+    { slot: 'roof', label: 'Roof dish' }, { slot: 'mini', label: 'Mini', kind: 'mini' }, { slot: 'cabin', label: 'Cabin dish' }] as any }, {});
+  const store = new DishStore(cfg.dishes);
+  const snap = store.snapshot({ mock: true, mode: 'mock', pollIntervalMs: 1, dishAddress: '' });
+  assert.deepEqual(snap.dishes.map((d) => d.slot), ['roof', 'mini', 'cabin']);
+  assert.equal(cfg.subtitle, '3 dishes');
+});

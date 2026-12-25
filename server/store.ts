@@ -183,10 +183,14 @@ export class DishStore {
     const note = opts.mock
       ? 'MOCK mode: simulated dish data.'
       : opts.mode === 'dual'
-        ? 'Dual-NIC mode: both dishes polled in parallel, one network interface each.'
+        ? (this.order.length === 2
+          ? 'Dual-NIC mode: both dishes polled in parallel, one network interface each.'
+          : `Dual-NIC mode: all ${this.order.length} dishes polled in parallel, one network interface each.`)
         : this.order.length === 1
           ? 'Single-dish mode.'
-          : 'Single-NIC mode: the dish on the current Wi-Fi is LIVE; the other shows last-known STALE data.';
+          : this.order.length === 2
+            ? 'Single-NIC mode: the dish on the current Wi-Fi is LIVE; the other shows last-known STALE data.'
+            : 'Single-NIC mode: the dish on the current Wi-Fi is LIVE; the others show last-known STALE data.';
 
     return {
       mock: opts.mock,

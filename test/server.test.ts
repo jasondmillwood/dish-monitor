@@ -56,3 +56,20 @@ test('server, 2 dishes (mock)', async () => {
     assert.equal((await fetch(b + '/api/dishes/mini')).status, 200);
   });
 });
+
+test('server, 3 dishes (mock): 3 LIVE cards, usb selector not resolved in API', async () => {
+  const three = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.multi-dish.example.json'), 'utf8'));
+  await withServer(three, async (b) => {
+    const c = await j(b + '/api/config');
+    assert.equal(c.subtitle, '3 dishes');
+    assert.deepEqual(c.dishes.map((d: any) => d.slot), ['roof', 'mini', 'cabin']);
+    assert.equal(c.dishes[1].interface, 'usb:VID:PID');
+    const s = await j(b + '/api/status');
+    assert.equal(s.dishes.length, 3);
+    assert.ok(s.dishes.every((d: any) => d.freshness === 'LIVE'));
+    assert.equal(s.dishes[1].interfaceName, 'usb:VID:PID');
+    assert.equal((await fetch(b + '/api/dishes/cabin')).status, 200);
+    const blob = JSON.stringify({ c, s });
+    assert.doesNotMatch(blob, /wlx[0-9a-f]+/i);
+  });
+});

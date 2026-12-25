@@ -200,7 +200,8 @@ function parseAddr(address: string): { host: string; port: number } {
 
 /**
  * Start per-dish proxies when interface and/or localAddress is configured.
- * Prefer Python SO_BINDTODEVICE when an interface name is set (Linux).
+ * Prefer Python SO_BINDTODEVICE when an interface name or usb:VID:PID selector is set (Linux).
+ * The Python helper resolves usb:VID:PID at connect time; logs keep the configured selector.
  * Fall back to Node localAddress bind. If neither bind option is set, return direct target.
  */
 export function startDishProxies(dishes: DishConfig[]): Map<DishSlot, ProxyHandle> {
